@@ -1,116 +1,47 @@
-<p align="center">
-  <a href="https://opencode.ai">
-    <picture>
-      <source srcset=".github/assets/logo-ornate-dark.svg" media="(prefers-color-scheme: dark)">
-      <source srcset=".github/assets/logo-ornate-light.svg" media="(prefers-color-scheme: light)">
-      <img src=".github/assets/logo-ornate-light.svg" alt="OpenCode logo">
-    </picture>
-  </a>
-</p>
-<p align="center">The open source AI coding agent.</p>
-<p align="center">
-  <a href="https://opencode.ai/discord"><img alt="Discord" src="https://img.shields.io/discord/1391832426048651334?style=flat-square&label=discord" /></a>
-  <a href="https://www.npmjs.com/package/@opencode/cli"><img alt="npm" src="https://img.shields.io/npm/v/@opencode/cli?style=flat-square" /></a>
-  <a href="https://github.com/anomalyco/opencode/actions/workflows/release.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/anomalyco/opencode/release.yml?style=flat-square&branch=dev" /></a>
-</p>
+# MRCP CLI
 
-<p align="center">
-  <a href="README.md">English</a> |
-  <a href="README.zh.md">简体中文</a> |
-  <a href="README.zht.md">繁體中文</a> |
-  <a href="README.ko.md">한국어</a> |
-  <a href="README.de.md">Deutsch</a> |
-  <a href="README.es.md">Español</a> |
-  <a href="README.fr.md">Français</a> |
-  <a href="README.it.md">Italiano</a> |
-  <a href="README.da.md">Dansk</a> |
-  <a href="README.ja.md">日本語</a> |
-  <a href="README.pl.md">Polski</a> |
-  <a href="README.ru.md">Русский</a> |
-  <a href="README.bs.md">Bosanski</a> |
-  <a href="README.ar.md">العربية</a> |
-  <a href="README.no.md">Norsk</a> |
-  <a href="README.br.md">Português (Brasil)</a> |
-  <a href="README.th.md">ไทย</a> |
-  <a href="README.tr.md">Türkçe</a> |
-  <a href="README.uk.md">Українська</a> |
-  <a href="README.bn.md">বাংলা</a> |
-  <a href="README.gr.md">Ελληνικά</a> |
-  <a href="README.vi.md">Tiếng Việt</a>
-</p>
+**A casa do agente de segurança, refatoração e análise determinística de projetos grandes.**
 
-[![OpenCode Terminal UI](services/site/public/v1/docs/assets/lander/screenshot.png)](https://opencode.ai)
+O MRCP CLI coloca qualquer modelo de IA (seu provedor, sua chave) dentro de uma casa cercada pelo MRCP Engine: antes de qualquer tarefa, o motor analisa o projeto localmente e deixa pronto um mapa determinístico (`.mrcp/reports/` — manifest + seções). A IA consulta o mapa em vez de ler o repositório arquivo por arquivo, edita cercada por portão com delta medido, e responde com número medido — não estimativa.
 
----
+## Por que existe
 
-### Installation
+Agentes de código gastam a maior parte dos tokens explorando: glob, leitura de arquivo inteiro, grep sem rumo — e mesmo assim estimam errado. O MRCP inverte: **a ferramenta mede, a IA interpreta.**
 
-```bash
-# YOLO
-curl -fsSL https://opencode.ai/v2/install | bash
+- **Segurança**: auditoria local e offline do código (vulnerabilidades, segredos por local/tipo, env faltando), sem mandar o projeto para fora.
+- **Refatoração cercada**: sem snapshot + contexto a edição é bloqueada; depois de editar, delta automático (MI, duplicação, god modules, vulnerabilidades) e typecheck.
+- **Análise determinística**: mesmo projeto, mesma pergunta, mesmo número. Duplicação, complexidade, hotspots, dívida, testes — medidos por AST, repetíveis.
+- **Economia de tokens**: mapa pronto na abertura, seções finas sob demanda, orçamento de exploração, busca soberana sem navegador.
 
-# Package managers
-npm i -g @opencode/cli@latest      # or bun/pnpm/yarn
-brew install anomalyco/tap/opencode-v2 # macOS and Linux (recommended, always up to date)
-brew install opencode              # macOS and Linux (official brew formula, updated less)
-sudo pacman -S opencode            # Arch Linux (Stable)
-paru -S opencode-beta              # Arch Linux (Latest from AUR)
-mise use -g opencode               # Any OS
-nix run github:anomalyco/opencode  # Nix
-```
+## Benchmark com × sem (mesmo modelo, mesmo projeto)
 
-> [!TIP]
-> Remove versions older than 0.1.x before installing.
+Projeto AGY (Electron/React/TS), modelo `nvidia/nemotron-3-ultra-550b-a55b`, 31/12/2026:
 
-### Desktop App (BETA)
+| Métrica | Com MRCP CLI | Sem MRCP |
+|---|---|---|
+| Contexto final | 71.060 tokens (7%) | 114.887 tokens (11%) |
+| Chamadas de ferramenta | 23 | 83 |
+| Overview do projeto | 0 chamadas | 7 |
+| Sugestões de melhoria | 5 chamadas | 21 |
+| Duplicação | **9,41% medido, 64 grupos** | ~5% estimado, 6 grupos |
+| Maior clone (302 linhas) | encontrado | não encontrado |
 
-OpenCode is also available as a desktop application. Download it from [opencode.ai/download](https://opencode.ai/download).
+Limites honestos: uma sessão de cada lado; criação de projeto grande do zero não é o forte — o forte é revisar, auditar e manter projeto existente. Criação entra em fases pequenas com checkpoint.
 
-| Platform              | Download                           |
-| --------------------- | ---------------------------------- |
-| macOS (Apple Silicon) | `opencode-desktop-mac-arm64.dmg`   |
-| macOS (Intel)         | `opencode-desktop-mac-x64.dmg`     |
-| Windows               | `opencode-desktop-win-x64.exe`     |
-| Linux                 | `.deb`, `.rpm`, or `.AppImage`     |
+## Como funciona
 
-```bash
-# macOS (Homebrew)
-brew install --cask opencode-desktop
-```
+1. Abra `mrcp-cli` na pasta do projeto. Ele gera/atualiza `.mrcp/reports/` em segundo plano (reaproveita por hash se nada mudou) e injeta o manifest no prompt.
+2. Conecte seu provedor: URL + chave (BYOK), modelos descobertos da API, sem modelo fixo, sem fallback silencioso. A chave fica só na sua máquina.
+3. Use os 41 comandos (`/suite`, `/security`, `/duplicates`, `/health`, …) em formato `chave: valor`, ou converse: a IA usa os comandos do MRCP ao analisar, criar e editar.
 
-To build OpenCode (Rune) from source or try `dev` desktop builds, see [`packages/desktop`](./packages/desktop).
+Isolado por desenho: não lê config/plugins do OpenCode instalado; usa só `mrcp.json`/`mrcp.jsonc`, `.mrcp/` e diretórios globais próprios.
 
-#### Installation Directory
+## Instalação
 
-The install script installs OpenCode to `$HOME/.opencode/bin`.
+O repositório contém o código-fonte. Executáveis prontos serão publicados em **Releases**. Para compilar: Bun ≥ 1.4.4, `bun install`, depois o script de build em `packages/cli`.
 
-### Agents
+## Base e licença
 
-OpenCode includes two built-in agents you can switch between with the `Tab` key.
+Base de código: [OpenCode](https://github.com/anomalyco/opencode), licença MIT — copyright original preservado em `LICENSE`, atribuição em `NOTICE.md`. A marca OpenCode pertence aos seus donos; este produto não é afiliado. O motor de análise é o MRCP Engine (repositório separado).
 
-- **build** - Default, full-access agent for development work
-- **plan** - Read-only agent for analysis and code exploration
-  - Denies file edits by default
-  - Asks permission before running bash commands
-  - Ideal for exploring unfamiliar codebases or planning changes
-
-Also included is a **general** subagent for complex searches and multistep tasks.
-This is used internally and can be invoked using `@general` in messages.
-
-Learn more about [agents](https://opencode.ai/docs/agents).
-
-### Documentation
-
-For more info on how to configure OpenCode, [**head over to our docs**](https://opencode.ai/docs).
-
-### Contributing
-
-If you're interested in contributing to OpenCode, please read our [contributing docs](./CONTRIBUTING.md) before submitting a pull request.
-
-### Building on OpenCode
-
-If you are working on a project that's related to OpenCode and is using "opencode" as part of its name, for example "opencode-dashboard" or "opencode-mobile", please add a note to your README to clarify that it is not built by the OpenCode team and is not affiliated with us in any way.
-
----
-
-**Join our community** [Discord](https://discord.gg/opencode) | [X.com](https://x.com/opencode)
+Feito por Rafael Scarpato.
