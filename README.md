@@ -10,6 +10,8 @@ responde com **número medido — não estimativa**.
 
 > A ferramenta mede. A IA interpreta. O humano confirma.
 
+![MRCP CLI — tela inicial da TUI](.github/assets/mrcp-tui.png)
+
 ## Por que existe
 
 Agentes de código gastam a maior parte dos tokens explorando: glob gigante, leitura de arquivo
@@ -27,6 +29,8 @@ linhas. O medido era **9,41%, 64 grupos**.
   com limitações declaradas no próprio resultado.
 - **Economia de tokens** — mapa pronto na abertura, seções finas sob demanda, orçamento de
   exploração contado e busca web soberana sem abrir navegador.
+
+![MRCP CLI — suite determinística com snapshot reaproveitado](.github/assets/mrcp-suite.png)
 
 ## Benchmark com × sem (mesmo modelo, mesmo projeto)
 
