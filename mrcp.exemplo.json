@@ -1,0 +1,13 @@
+{
+  "provider": {
+    "meu-provedor": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Meu provedor (URL + chave suas)",
+      "options": {
+        "baseURL": "https://integrate.api.nvidia.com/v1",
+        "apiKey": "{env:MRCP_PROVIDER_KEY}"
+      },
+      "models": {}
+    }
+  }
+}
