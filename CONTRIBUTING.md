@@ -1,123 +1,69 @@
-# Contributing to OpenCode
+# Contribuindo com o MRCP CLI
 
-The changes most likely to be accepted are:
+O MRCP CLI é a casa do agente de segurança, refatoração e análise determinística de projetos
+grandes, construída sobre a base OpenCode (MIT) com o motor MRCP Engine vendorizado. Antes de
+contribuir, entenda as regras da casa — elas são o produto.
 
-- Bug fixes
-- Additional LSPs and formatters
-- LLM performance improvements
-- Environment-specific fixes
-- Missing standard behavior
-- Documentation improvements
+## Regras inegociáveis
 
-UI and core product features require design review before implementation. If you are unsure whether a change fits, ask a maintainer or choose an issue labeled [`help wanted`](https://github.com/anomalyco/opencode/issues?q=is%3Aissue%20state%3Aopen%20label%3Ahelp-wanted), [`good first issue`](https://github.com/anomalyco/opencode/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22good%20first%20issue%22), [`bug`](https://github.com/anomalyco/opencode/issues?q=is%3Aissue%20state%3Aopen%20label%3Abug), or [`perf`](https://github.com/anomalyco/opencode/issues?q=is%3Aopen%20is%3Aissue%20label%3A%22perf%22).
+1. **Evolução só por inclusão.** Nunca apague, refatore ou deduplique código existente —
+   nem o nosso, nem o da base. Código duplicado aqui é intencional: módulos parecidos
+   respondem a chamadores diferentes, e "limpar" já quebrou tudo uma vez. O detector de
+   duplicação **mede**; ele não autoriza limpeza.
+2. **Determinístico, sem IA dentro do motor.** Análise é matemática e AST: mesmo projeto,
+   mesma pergunta, mesmo número. Nada de estimativa disfarçada de medição, telemetria
+   inventada ou número sem base/unidade/método. Limitação se declara no resultado.
+3. **Conjunto completo, nunca subconjunto.** Os 41 comandos BYOK andam juntos, em formato
+   `chave: valor`, sem dashboard. Não reduza comandos, campos ou saída "pra simplificar".
+4. **Isolamento total.** O CLI não lê configuração, plugins, agentes ou skills do OpenCode
+   instalado; só `mrcp.json`/`mrcp.jsonc`, `.mrcp/` e diretórios globais próprios.
+   Nada de "opencode" na tela do usuário — resíduo interno herdado se corrige por inclusão.
+5. **Provedor do usuário, sem modelo fixo.** URL + chave de quem usa, modelos descobertos
+   da API, sem fallback silencioso. Chave nunca em URL, nunca em arquivo ao lado do
+   executável, nunca no chat, nunca sai da máquina.
+6. **Credencial exposta só por local e tipo.** Em issue, PR, log ou relatório: onde está e
+   de que tipo é — **jamais o valor**. Ver [SECURITY.md](SECURITY.md).
 
-Want to take on an issue? Leave a comment and a maintainer may assign it unless it is already being worked on.
+## Como propor mudança
 
-> [!NOTE]
-> PRs that ignore these guardrails will likely be closed.
+- **Comportamento medido antes de correção.** Reproduza com sessão real, registre o que a IA
+  fez (chamadas, números, vazamentos) e só então proponha a mudança amarrada na evidência.
+  Nada de corrigir no escuro.
+- **Explique o desenho antes de construir** quando a mudança afeta estrutura ou intenção:
+  mapa `.mrcp/reports/`, portão de edição, delta, orçamento de exploração, busca soberana.
+- **Overlay enxuto.** Entregas são só os arquivos necessários, extraídos por cima do projeto
+  e recompilados — não o projeto inteiro de novo.
+- **Versão alinhada em todas as superfícies** a cada mudança (CLI, motor vendorizado,
+  documentação), e **lint completo + testes completos verdes antes de entregar**. Entrega
+  sem lint já barrou CI uma vez; não repete.
+- **Separe observado, implementado, testado de verdade e não verificado.** Teste sintético
+  não é prova de comportamento real na TUI; diga o que só o teste na máquina do usuário prova.
 
-## Adding Providers
+## Ambiente
 
-New providers should rarely require OpenCode changes. Add the provider to [models.dev](https://github.com/anomalyco/models.dev) first.
+- [Bun](https://bun.sh) ≥ 1.4.4; `bun install` na raiz.
+- Build Windows: em `packages/cli`, `$env:OPENCODE_TARGET="windows-x64"`,
+  `$env:OPENCODE_VERSION="<versão>"`, `bun run script/build.ts --skip-web-ui --skip-install`.
+  (Os nomes `OPENCODE_*` são internos herdados da base.)
+- Cuidado com git: confira `git rev-parse --show-toplevel` antes de qualquer `git add` —
+  nunca rode da pasta errada nem da raiz do disco.
 
-## Development
+## O que provavelmente é aceito
 
-OpenCode requires the Bun version in the `packageManager` field of [`package.json`](./package.json) or newer. From the repository root:
+- Correções com evidência de sessão real e teste de comportamento.
+- Seções/relatórios novos do motor, comandos novos no conjunto completo, fontes verticais
+  determinísticas para a busca soberana.
+- Melhorias de documentação que declarem limites em vez de escondê-los.
 
-```bash
-bun install
-bun dev [directory]
-```
+## O que não entra
 
-`bun dev` runs the V2 CLI and TUI. Pass a directory to open another project, or `.` to open this repository.
+- Remoção/refatoração/deduplicação de código existente (regra 1).
+- IA dentro do motor, modelo fixo, fallback silencioso, telemetria ou update automático.
+- Dependência de buscador padrão ou de navegador para a busca principal.
+- Mock/placeholder no lugar de implementação completa.
 
-To test a development TUI against your installed OpenCode V2 background service and live sessions:
+## Base e licença
 
-```bash
-bun run dev:live [directory]
-```
-
-Other interfaces have root scripts (run the backend alongside the client in separate terminals when developing against a local server):
-
-```bash
-bun dev serve --port 4096
-bun run dev:desktop
-bun run dev:site
-```
-
-For **OpenCode (Rune)** in `packages/desktop`, always run Cargo and `scripts/*` commands with `packages/desktop` as the working directory — never pass `--manifest-path packages/desktop/Cargo.toml` from the monorepo root:
-
-```bash
-# Fast native desktop iteration (macOS / Linux)
-cd packages/desktop && scripts/dev-fast.sh
-# Fast native desktop iteration (Windows PowerShell)
-cd packages/desktop && pwsh scripts/dev-fast.ps1
-# WebGPU browser app (wasm32)
-cd packages/desktop && pwsh scripts/web.ps1
-```
-
-When compiling `packages/cli` (`cd packages/cli && bun run build` or `bun run build:node`), the build embeds the Rune Web bundle from `packages/desktop/target/web` (`index.html`, `boot.js`, `app.js`, `app_bg.wasm`). Build it first with `cd packages/desktop && pwsh scripts/web.ps1 -NoServe` (or point `OPENCODE_WEB_DIR` at a prebuilt bundle), or pass `--skip-web-ui` (`bun run script/build.ts --single --skip-web-ui`) for a headless CLI binary without embedded web UI assets.
-
-### Packages
-
-- `packages/schema`: shared wire and storage contracts
-- `packages/core`: domain behavior and persistence
-- `packages/protocol`: public API definitions
-- `packages/server`: HTTP server and runtime composition
-- `packages/client`: generated TypeScript clients
-- `packages/cli`: command-line entrypoint and service lifecycle
-- `packages/tui`: terminal interface
-- `packages/desktop`: OpenCode (Rune) native desktop and WebGPU browser workspace (Rust)
-- `packages/plugin`: plugin API
-
-### Verification
-
-Run typechecks, and tests where defined, from the affected package rather than the repository root:
-
-```bash
-cd packages/core
-bun run test
-bun typecheck
-```
-
-Follow package-specific instructions in nearby `AGENTS.md` files. Note that `packages/desktop` (OpenCode Rune) has no automated tests by policy; verify changes there by running the app and `cd packages/desktop && scripts/guardrails.sh` (or `pwsh scripts/guardrails.ps1` on Windows) — see [`packages/desktop/AGENTS.md`](./packages/desktop/AGENTS.md). After changing the public Protocol or Server `HttpApi`, run `bun run generate` from `packages/client`; never edit generated client files directly.
-
-Follow the repository [style guide](./AGENTS.md).
-
-## Pull Requests
-
-### Link Issues When Required
-
-Bug fixes, chores, and tests must reference an existing issue. Documentation, refactor, and feature PRs are exempt from the automated linked-issue check. When required, use `Fixes #123` or `Closes #123` in the PR description.
-
-Before implementing new functionality, open a feature request describing the problem, why it belongs in OpenCode, and your proposed approach if you have one. Wait for design approval before opening the implementation PR.
-
-Base branches on `dev`.
-
-### Keep It Focused
-
-- Keep PRs small and focused.
-- Explain the problem and why the change fixes it.
-- Check whether the functionality already exists.
-- For UI changes, include before-and-after screenshots or video.
-- For logic changes, explain what you tested and how a reviewer can verify it.
-
-### Keep It Brief
-
-Long, AI-generated PR descriptions and issues may be ignored. Write a short explanation in your own words. If the change cannot be explained briefly, the PR may be too large.
-
-### Use Conventional Titles
-
-Use `type(scope): summary`. Supported types are `feat`, `fix`, `docs`, `chore`, `refactor`, and `test`. The scope is optional.
-
-Examples:
-
-- `docs: update contributing guide`
-- `fix(tui): restore scroll position`
-- `feat(desktop): add workspace search`
-
-## Issues
-
-Bug reports and feature requests must use their issue templates. Blank issues are not allowed; ask support and how-to questions in the [Discord community](https://discord.gg/opencode).
-
-Automated checks flag missing templates, placeholder text, AI-generated walls of text, and missing meaningful content. You have two hours to correct a flagged issue before it closes automatically. Ask a maintainer if an issue was flagged incorrectly.
+Base de código OpenCode, licença MIT — copyright original em [`LICENSE`](LICENSE),
+atribuição em [`NOTICE.md`](NOTICE.md). Contribuições ao MRCP CLI são do projeto de
+Rafael Scarpato; a marca OpenCode pertence aos seus donos, sem afiliação.
